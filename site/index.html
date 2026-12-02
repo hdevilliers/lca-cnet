@@ -236,8 +236,11 @@ footer.pied { background: var(--foot); color: var(--foot-fg); font-size: .85rem 
   function vueAccueil() {
     const d = S.qi, st = store.get(), prefs = st.prefs || {};
     const choisies = new Set(prefs.notions || []);
+    const packs = d.packs || [];
+    const pack = packs.includes(prefs.pack) ? prefs.pack : '';
+    const dansPack = q => !pack || q.pack === pack;
     const lignes = d.notions.map((n, k) => {
-      const qs = d.questions.filter(q => q.notions.includes(n));
+      const qs = d.questions.filter(q => dansPack(q) && q.notions.includes(n));
       const faites = qs.filter(q => st.scores[q.id] !== undefined);
       const moy = faites.length ? faites.reduce((s, q) => s + st.scores[q.id], 0) / faites.length : null;
       return `<label class="notion" for="n${k}">
@@ -251,6 +254,9 @@ footer.pied { background: var(--foot); color: var(--foot-fg); font-size: .85rem 
       <div class="stack" style="gap:6px"><p class="eyebrow">${d.questions.length} questions isolées · ${d.notions.length} notions</p>
       <h1>Composer un entraînement</h1>
       <p class="lede">Cochez une ou plusieurs notions, choisissez le nombre de questions, puis répondez : la correction s'affiche après chaque question, avec la note au barème EDN.</p></div>
+      ${packs.length > 1 ? `<label class="field" for="pack">Pack de questions<select id="pack">
+        <option value="">Tous les packs (${d.questions.length} QI)</option>
+        ${packs.map(p => `<option value="${esc(p)}" ${p === pack ? 'selected' : ''}>${esc(p)} (${d.questions.filter(q => q.pack === p).length} QI)</option>`).join('')}</select></label>` : ''}
       <div class="row"><button class="ghost" id="tout">Tout cocher</button><button class="ghost" id="rien">Tout décocher</button></div>
       <div class="notions" id="notions">${lignes}</div>
       <div class="options">
@@ -271,7 +277,15 @@ footer.pied { background: var(--foot); color: var(--foot-fg); font-size: .85rem 
     };
     const poolCourant = () => {
       const ns = boxes.filter(b => b.checked).map(b => b.value), typ = app.querySelector('#typ').value;
-      return S.qi.questions.filter(q => q.notions.some(n => ns.includes(n)) && (!typ || q.type === typ));
+      return S.qi.questions.filter(q => dansPack(q) && q.notions.some(n => ns.includes(n)) && (!typ || q.type === typ));
+    };
+    const selPack = app.querySelector('#pack');
+    if (selPack) selPack.onchange = e => {
+      e.stopPropagation();
+      const st3 = store.get();
+      st3.prefs = Object.assign({}, st3.prefs, { pack: selPack.value, notions: boxes.filter(b => b.checked).map(b => b.value),
+        nb: +app.querySelector('#nb').value, typ: app.querySelector('#typ').value, prio: app.querySelector('#prio').checked });
+      store.set(st3); vueAccueil();
     };
     app.querySelector('#tout').onclick = () => { boxes.forEach(b => b.checked = true); maj() };
     app.querySelector('#rien').onclick = () => { boxes.forEach(b => b.checked = false); maj() };
@@ -279,7 +293,7 @@ footer.pied { background: var(--foot); color: var(--foot-fg); font-size: .85rem 
     app.querySelector('#go').onclick = () => {
       const nb = +app.querySelector('#nb').value, prio = app.querySelector('#prio').checked;
       const st2 = store.get();
-      st2.prefs = { notions: boxes.filter(b => b.checked).map(b => b.value), nb, typ: app.querySelector('#typ').value, prio };
+      st2.prefs = { notions: boxes.filter(b => b.checked).map(b => b.value), nb, typ: app.querySelector('#typ').value, prio, pack };
       store.set(st2);
       let pool = shuffle(poolCourant());
       if (prio) pool.sort((a, b) => (st2.scores[a.id] ?? -1) - (st2.scores[b.id] ?? -1));

@@ -4,6 +4,8 @@ Usage : python outils/build.py          (depuis la racine du dépôt)
 
 - contenu/qi/*.md  : séries de QI au format « ## QI n (QRM|QRU) », ✅ = bonne réponse,
                      correction en citation « > », « **Commentaire :** », « **Notion :** ».
+                     Ligne facultative « **Pack :** Nom » sous le titre : regroupe plusieurs fichiers en un pack
+                     (sélecteur de l'accueil) ; à défaut, le pack porte le titre du fichier.
 - contenu/lca/*/sujet.md : épreuves LCA complètes (format « sujet corrigé de relecture »).
 - contenu/notions.txt : ordre d'affichage des notions (une par ligne).
 
@@ -100,6 +102,8 @@ def lire_qi():
         txt = images(f.read_text(encoding='utf-8'), f.parent)
         serie = f.stem
         titre = re.search(r'^# (.+)$', txt, re.M)
+        pack = re.search(r'^\*\*Pack\s*:\*\*\s*(.+)$', txt, re.M)
+        pack = pack.group(1).strip() if pack else (titre.group(1).strip() if titre else serie)
         blocs = re.split(r'(?m)^## ', txt)[1:]
         for b in blocs:
             lignes = b.split('\n')
@@ -115,7 +119,7 @@ def lire_qi():
             if not q['notions']:
                 alertes.append(f'{ou} : pas de ligne **Notion :** (classée « Non classée »)')
                 q['notions'] = ['Non classée']
-            q.update({'id': f'{slug(serie)}-{num}', 'serie': titre.group(1).strip() if titre else serie,
+            q.update({'id': f'{slug(serie)}-{num}', 'serie': titre.group(1).strip() if titre else serie, 'pack': pack,
                       'numero': int(num), 'type': typ,
                       'src': source(f, rf'^## QI\s+{num}\b')})
             questions.append(q)
@@ -198,6 +202,11 @@ def main():
                 alertes.append(f"{q['id']} : notion « {n} » absente de notions.txt (ajoutée en fin de liste)")
                 ordre.append(n)
     utilisees = [n for n in ordre if any(n in q['notions'] for q in qi)]
+    packs = []
+    for q in qi:
+        if q['pack'] not in packs:
+            packs.append(q['pack'])
+    packs.sort(key=lambda p: (not p.lower().startswith('série'), p))
     for a in alertes:
         print('ALERTE :', a)
     if erreurs:
@@ -213,8 +222,10 @@ def main():
         cible = RACINE / 'site' / publie
         cible.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, cible)
-    (SORTIE / 'qi.json').write_text(json.dumps({'notions': utilisees, 'questions': qi}, ensure_ascii=False), encoding='utf-8')
+    (SORTIE / 'qi.json').write_text(json.dumps({'notions': utilisees, 'packs': packs, 'questions': qi}, ensure_ascii=False), encoding='utf-8')
     (SORTIE / 'lca.json').write_text(json.dumps({'epreuves': lca}, ensure_ascii=False), encoding='utf-8')
+    for p in packs:
+        print(f"  pack « {p} » : {sum(q['pack'] == p for q in qi)} QI")
     print(f'OK : {len(qi)} QI sur {len(utilisees)} notions, {len(lca)} épreuve(s) LCA')
 
 

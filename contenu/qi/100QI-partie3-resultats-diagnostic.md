@@ -1,5 +1,7 @@
 # 100QI-partie3-resultats-diagnostic
 
+**Pack :** Série 1 – 100 QI
+
 > Format : ✅ = bonne réponse. Modifier librement le texte, les tableaux, les ✅ et les corrections, puis reconvertir avec `md2txt.py` pour l'export SIDES.
 
 ## QI 51 (QRM)
